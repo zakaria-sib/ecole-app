@@ -1,13 +1,16 @@
 package ma.emsi.ecole.service;
 
 import jakarta.persistence.EntityManager;
+import ma.emsi.ecole.dao.AbsenceDao;
 import ma.emsi.ecole.dao.ClasseDao;
 import ma.emsi.ecole.dao.EtudiantDao;
+import ma.emsi.ecole.dao.NoteDao;
 import ma.emsi.ecole.dao.UtilisateurDao;
 import ma.emsi.ecole.entity.Classe;
 import ma.emsi.ecole.entity.Etudiant;
 import ma.emsi.ecole.exception.DonneeInvalideException;
 import ma.emsi.ecole.exception.EntiteIntrouvableException;
+import ma.emsi.ecole.exception.SuppressionImpossibleException;
 import ma.emsi.ecole.util.MotDePasseUtil;
 import ma.emsi.ecole.util.TransactionUtil;
 
@@ -61,9 +64,38 @@ public class EtudiantService {
         });
     }
 
-    /** Suppression : cascade = ALL sur notes et absences, elles sont supprimées avec l'étudiant. */
+    /** Cas normal : on désactive le compte (l'historique de notes et d'absences est conservé). */
+    public void desactiver(Long id) {
+        changerEtat(id, false);
+    }
+
+    public void reactiver(Long id) {
+        changerEtat(id, true);
+    }
+
+    // EtudiantDao.getById échoue si l'id n'est pas celui d'un étudiant ; entité managée -> UPDATE au commit
+    private void changerEtat(Long id, boolean actif) {
+        TransactionUtil.executerSansResultat(em -> new EtudiantDao(em).getById(id).setActif(actif));
+    }
+
+    /**
+     * Suppression DÉFINITIVE, réservée à un étudiant sans aucune note ni absence
+     * (ex. compte créé par erreur). Sinon SuppressionImpossibleException.
+     */
     public void supprimer(Long id) {
-        TransactionUtil.executerSansResultat(em -> new EtudiantDao(em).deleteById(id));
+        TransactionUtil.executerSansResultat(em -> {
+            EtudiantDao etudiantDao = new EtudiantDao(em);
+            Etudiant etudiant = etudiantDao.getById(id);
+            long nbNotes = new NoteDao(em).countByEtudiant(id);
+            long nbAbsences = new AbsenceDao(em).countByEtudiant(id);
+            if (nbNotes > 0 || nbAbsences > 0) {
+                throw new SuppressionImpossibleException(String.format(
+                        "Impossible de supprimer l'étudiant %s : il a %d note(s) et %d absence(s) enregistrée(s). "
+                                + "Désactivez son compte à la place.",
+                        etudiant.getNomComplet(), nbNotes, nbAbsences));
+            }
+            etudiantDao.delete(etudiant);
+        });
     }
 
     /** Étudiant avec sa classe chargée (utilisable dans une vue). */

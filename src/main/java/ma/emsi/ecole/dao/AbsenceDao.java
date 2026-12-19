@@ -18,6 +18,12 @@ public class AbsenceDao extends GenericDao<Absence, Long> {
                 .getResultList();
     }
 
+    public long countByEtudiant(Long etudiantId) {
+        return em.createQuery("SELECT COUNT(a) FROM Absence a WHERE a.etudiant.id = :etudiantId", Long.class)
+                .setParameter("etudiantId", etudiantId)
+                .getSingleResult();
+    }
+
     public List<Absence> findByClasseEtMatiere(Long classeId, Long matiereId) {
         return em.createQuery("SELECT a FROM Absence a JOIN FETCH a.etudiant "
                         + "WHERE a.etudiant.classe.id = :classeId AND a.matiere.id = :matiereId "

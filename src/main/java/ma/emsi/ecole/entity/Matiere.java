@@ -8,10 +8,11 @@ import jakarta.persistence.Id;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import org.hibernate.Hibernate;
 
 import java.io.Serializable;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "matiere",
@@ -35,7 +36,7 @@ public class Matiere implements Serializable {
 
     // Côté inverse : la table de jointure est décrite dans Enseignant.matieres
     @ManyToMany(mappedBy = "matieres")
-    private List<Enseignant> enseignants = new ArrayList<>();
+    private Set<Enseignant> enseignants = new HashSet<>();
 
     protected Matiere() {
     }
@@ -78,12 +79,30 @@ public class Matiere implements Serializable {
         this.coefficient = coefficient;
     }
 
-    public List<Enseignant> getEnseignants() {
+    public Set<Enseignant> getEnseignants() {
         return enseignants;
     }
 
-    public void setEnseignants(List<Enseignant> enseignants) {
+    public void setEnseignants(Set<Enseignant> enseignants) {
         this.enseignants = enseignants;
+    }
+
+    /** Égalité par id (même modèle que Classe) ; jamais par code, qui est modifiable. */
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (o == null || Hibernate.getClass(this) != Hibernate.getClass(o)) {
+            return false;
+        }
+        Long autreId = ((Matiere) o).getId();
+        return getId() != null && getId().equals(autreId);
+    }
+
+    @Override
+    public int hashCode() {
+        return Hibernate.getClass(this).hashCode();
     }
 
     @Override

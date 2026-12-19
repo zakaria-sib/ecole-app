@@ -9,6 +9,7 @@ import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import org.hibernate.Hibernate;
 
 import java.io.Serializable;
 
@@ -110,6 +111,27 @@ public abstract class Utilisateur implements Serializable {
 
     public void setActif(boolean actif) {
         this.actif = actif;
+    }
+
+    /**
+     * Égalité par id, héritée par Admin, Enseignant et Etudiant.
+     * Même classe exigée (Hibernate.getClass "déballe" les proxys) ; jamais par email, qui est modifiable.
+     */
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (o == null || Hibernate.getClass(this) != Hibernate.getClass(o)) {
+            return false;
+        }
+        Long autreId = ((Utilisateur) o).getId();
+        return getId() != null && getId().equals(autreId);
+    }
+
+    @Override
+    public int hashCode() {
+        return Hibernate.getClass(this).hashCode();
     }
 
     // Le hash n'apparaît jamais dans toString (donc jamais dans les logs)

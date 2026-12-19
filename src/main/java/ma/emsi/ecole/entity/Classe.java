@@ -10,12 +10,16 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import org.hibernate.Hibernate;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Entity
 @Table(name = "classe",
@@ -41,12 +45,14 @@ public class Classe implements Serializable {
     @OneToMany(mappedBy = "classe")
     private List<Etudiant> etudiants = new ArrayList<>();
 
-    // Relation unidirectionnelle (Matiere ne connaît pas ses classes)
+    // Relation unidirectionnelle (Matiere ne connaît pas ses classes).
+    // Set et non List : évite le "bag" Hibernate (voir Enseignant.matieres)
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "classe_matiere",
             joinColumns = @JoinColumn(name = "classe_id"),
             inverseJoinColumns = @JoinColumn(name = "matiere_id"))
-    private List<Matiere> matieres = new ArrayList<>();
+    @OrderBy("code ASC")
+    private Set<Matiere> matieres = new HashSet<>();
 
     protected Classe() {
     }
@@ -63,9 +69,7 @@ public class Classe implements Serializable {
     }
 
     public void ajouterMatiere(Matiere matiere) {
-        if (!matieres.contains(matiere)) {
-            matieres.add(matiere);
-        }
+        matieres.add(matiere);   // Set : un doublon est ignoré (grâce à equals/hashCode de Matiere)
     }
 
     public void retirerMatiere(Matiere matiere) {
@@ -112,12 +116,36 @@ public class Classe implements Serializable {
         this.etudiants = etudiants;
     }
 
-    public List<Matiere> getMatieres() {
+    public Set<Matiere> getMatieres() {
         return matieres;
     }
 
-    public void setMatieres(List<Matiere> matieres) {
+    public void setMatieres(Set<Matiere> matieres) {
         this.matieres = matieres;
+    }
+
+    /**
+     * Égalité par identifiant (modèle JPA) : deux objets représentent la même ligne
+     * s'ils sont de la même classe (proxy Hibernate compris) et ont le même id non nul.
+     * On n'utilise PAS le nom : il est modifiable, et un hashCode qui change casse un HashSet.
+     */
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (o == null || Hibernate.getClass(this) != Hibernate.getClass(o)) {
+            return false;
+        }
+        // getId() et non o.id : sur un proxy non initialisé, seul le getter renvoie l'identifiant
+        Long autreId = ((Classe) o).getId();
+        return getId() != null && getId().equals(autreId);
+    }
+
+    /** Constant par classe : ne change pas quand l'id est attribué au persist. */
+    @Override
+    public int hashCode() {
+        return Hibernate.getClass(this).hashCode();
     }
 
     @Override

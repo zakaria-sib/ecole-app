@@ -6,6 +6,7 @@ import ma.emsi.ecole.entity.Etudiant;
 import ma.emsi.ecole.entity.TypeNote;
 import ma.emsi.ecole.exception.DonneeInvalideException;
 import ma.emsi.ecole.exception.EntiteIntrouvableException;
+import ma.emsi.ecole.exception.SuppressionImpossibleException;
 import ma.emsi.ecole.util.MotDePasseUtil;
 import ma.emsi.ecole.util.TransactionUtil;
 import org.junit.jupiter.api.DisplayName;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -73,15 +75,46 @@ class EtudiantServiceTest extends JpaTestBase {
     }
 
     @Test
-    @DisplayName("Suppression : les notes de l'étudiant sont supprimées en cascade")
-    void supprimer_cascadeSurLesNotes() {
+    @DisplayName("Désactivation puis réactivation : le compte et ses notes restent en base")
+    void desactiver_puisReactiver() {
         Donnees d = creerDonnees();
         new NoteService().saisirNote(d.profJava, d.etudiantA, d.java, TypeNote.EXAMEN, 14.0);
 
-        service.supprimer(d.etudiantA);
+        service.desactiver(d.etudiantA);
+        assertFalse(service.trouver(d.etudiantA).isActif());
+        assertEquals(1, new NoteService().notesEtudiant(d.etudiantA).size());   // historique conservé
 
-        assertThrows(EntiteIntrouvableException.class, () -> service.trouver(d.etudiantA));
+        service.reactiver(d.etudiantA);
+        assertTrue(service.trouver(d.etudiantA).isActif());
+    }
+
+    @Test
+    void desactiver_idQuiNestPasUnEtudiant_entiteIntrouvable() {
+        Donnees d = creerDonnees();
+        assertThrows(EntiteIntrouvableException.class, () -> service.desactiver(d.profJava));
+    }
+
+    @Test
+    @DisplayName("Suppression définitive refusée si l'étudiant a des notes ou des absences")
+    void supprimer_avecHistorique_refuse() {
+        Donnees d = creerDonnees();
+        new NoteService().saisirNote(d.profJava, d.etudiantA, d.java, TypeNote.EXAMEN, 14.0);
+        new AbsenceService().enregistrer(d.profJava, d.etudiantA, d.java, LocalDate.now(), false, null);
+
+        SuppressionImpossibleException ex = assertThrows(SuppressionImpossibleException.class,
+                () -> service.supprimer(d.etudiantA));
+
+        assertTrue(ex.getMessage().contains("1 note(s) et 1 absence(s)"), ex.getMessage());
+        assertEquals("Alami", service.trouver(d.etudiantA).getNom());            // toujours là
         long notesRestantes = TransactionUtil.executer(em -> new NoteDao(em).count());
-        assertEquals(0, notesRestantes);
+        assertEquals(1, notesRestantes);
+    }
+
+    @Test
+    @DisplayName("Suppression définitive autorisée pour un étudiant sans historique")
+    void supprimer_sansHistorique_supprime() {
+        Donnees d = creerDonnees();
+        service.supprimer(d.etudiantB);
+        assertThrows(EntiteIntrouvableException.class, () -> service.trouver(d.etudiantB));
     }
 }

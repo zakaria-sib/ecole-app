@@ -21,6 +21,12 @@ public class NoteDao extends GenericDao<Note, Long> {
                 .getResultList();
     }
 
+    public long countByEtudiant(Long etudiantId) {
+        return em.createQuery("SELECT COUNT(n) FROM Note n WHERE n.etudiant.id = :etudiantId", Long.class)
+                .setParameter("etudiantId", etudiantId)
+                .getSingleResult();
+    }
+
     /** Toutes les notes d'une classe, avec étudiant et matière : base du calcul des moyennes de classe. */
     public List<Note> findByClasse(Long classeId) {
         return em.createQuery("SELECT n FROM Note n JOIN FETCH n.etudiant JOIN FETCH n.matiere "

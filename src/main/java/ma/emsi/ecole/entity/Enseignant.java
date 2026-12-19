@@ -7,11 +7,12 @@ import jakarta.persistence.ForeignKey;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.PrimaryKeyJoinColumn;
 import jakarta.persistence.Table;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "enseignant")
@@ -27,12 +28,15 @@ public class Enseignant extends Utilisateur {
     /*
      * Côté PROPRIÉTAIRE de la relation (il définit la table de jointure).
      * Matiere.enseignants est le côté inverse (mappedBy = "matieres").
+     * Set et non List : une List sans index est un "bag" pour Hibernate
+     * (retirer 1 élément = DELETE de toutes les lignes puis ré-INSERT ; 2 bags en JOIN FETCH = exception).
      */
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "enseignant_matiere",
             joinColumns = @JoinColumn(name = "enseignant_id"),
             inverseJoinColumns = @JoinColumn(name = "matiere_id"))
-    private List<Matiere> matieres = new ArrayList<>();
+    @OrderBy("code ASC")
+    private Set<Matiere> matieres = new HashSet<>();
 
     protected Enseignant() {
     }
@@ -49,8 +53,7 @@ public class Enseignant extends Utilisateur {
 
     /** Maintient les deux côtés de la relation bidirectionnelle en mémoire. */
     public void ajouterMatiere(Matiere matiere) {
-        if (!matieres.contains(matiere)) {
-            matieres.add(matiere);
+        if (matieres.add(matiere)) {          // add renvoie false si déjà présente
             matiere.getEnseignants().add(this);
         }
     }
@@ -68,11 +71,11 @@ public class Enseignant extends Utilisateur {
         this.specialite = specialite;
     }
 
-    public List<Matiere> getMatieres() {
+    public Set<Matiere> getMatieres() {
         return matieres;
     }
 
-    public void setMatieres(List<Matiere> matieres) {
+    public void setMatieres(Set<Matiere> matieres) {
         this.matieres = matieres;
     }
 }
