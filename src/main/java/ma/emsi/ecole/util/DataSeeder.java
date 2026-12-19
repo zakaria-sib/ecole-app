@@ -1,7 +1,7 @@
 package ma.emsi.ecole.util;
 
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.EntityTransaction;
+import ma.emsi.ecole.dao.UtilisateurDao;
 import ma.emsi.ecole.entity.Absence;
 import ma.emsi.ecole.entity.Admin;
 import ma.emsi.ecole.entity.Classe;
@@ -38,28 +38,15 @@ public class DataSeeder {
     private final Random aleatoire = new Random(42);
 
     public void peuplerSiVide() {
-        EntityManager em = JpaUtil.getEntityManager();
-        EntityTransaction tx = em.getTransaction();
-        try {
-            long nbUtilisateurs = em.createQuery("SELECT COUNT(u) FROM Utilisateur u", Long.class)
-                    .getSingleResult();
+        TransactionUtil.executerSansResultat(em -> {
+            long nbUtilisateurs = new UtilisateurDao(em).count();
             if (nbUtilisateurs > 0) {
                 LOG.info("Base déjà peuplée (" + nbUtilisateurs + " utilisateurs) : seeding ignoré");
                 return;
             }
             LOG.info("Base vide : insertion des données de démonstration...");
-            tx.begin();
             inserer(em);
-            tx.commit();
-            LOG.info("Données de démonstration insérées");
-        } catch (RuntimeException e) {
-            if (tx.isActive()) {
-                tx.rollback();
-            }
-            throw e;
-        } finally {
-            em.close();
-        }
+        });
     }
 
     private void inserer(EntityManager em) {
