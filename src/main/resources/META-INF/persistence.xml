@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence https://jakarta.ee/xml/ns/persistence/persistence_3_0.xsd"
+             version="3.0">
+
+    <!-- ===================== Production / dev : PostgreSQL ===================== -->
+    <persistence-unit name="ecolePU" transaction-type="RESOURCE_LOCAL">
+        <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+
+        <class>ma.emsi.ecole.entity.Utilisateur</class>
+        <class>ma.emsi.ecole.entity.Admin</class>
+        <class>ma.emsi.ecole.entity.Enseignant</class>
+        <class>ma.emsi.ecole.entity.Etudiant</class>
+        <class>ma.emsi.ecole.entity.Classe</class>
+        <class>ma.emsi.ecole.entity.Matiere</class>
+        <class>ma.emsi.ecole.entity.Note</class>
+        <class>ma.emsi.ecole.entity.Absence</class>
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
+
+        <properties>
+            <property name="jakarta.persistence.jdbc.driver" value="org.postgresql.Driver"/>
+            <property name="jakarta.persistence.jdbc.url" value="jdbc:postgresql://localhost:5432/ecole_db"/>
+            <!-- AUCUN identifiant ici : user/password sont injectés par JpaUtil
+                 depuis les variables d'environnement DB_USER / DB_PASSWORD. -->
+
+            <!-- Pas de hibernate.dialect : Hibernate 6 le détecte via les métadonnées JDBC -->
+            <property name="hibernate.hbm2ddl.auto" value="update"/>
+            <!-- En mode update : crée les contraintes d'unicité manquantes sans les supprimer/recréer à chaque démarrage -->
+            <property name="hibernate.schema_update.unique_constraint_strategy" value="RECREATE_QUIETLY"/>
+            <property name="hibernate.show_sql" value="false"/>
+            <property name="hibernate.format_sql" value="true"/>
+            <!-- Pool de connexions intégré à Hibernate : suffisant pour un projet de démonstration -->
+            <property name="hibernate.connection.pool_size" value="5"/>
+        </properties>
+    </persistence-unit>
+
+    <!-- ===================== Tests : H2 en mémoire ===================== -->
+    <persistence-unit name="testPU" transaction-type="RESOURCE_LOCAL">
+        <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+
+        <class>ma.emsi.ecole.entity.Utilisateur</class>
+        <class>ma.emsi.ecole.entity.Admin</class>
+        <class>ma.emsi.ecole.entity.Enseignant</class>
+        <class>ma.emsi.ecole.entity.Etudiant</class>
+        <class>ma.emsi.ecole.entity.Classe</class>
+        <class>ma.emsi.ecole.entity.Matiere</class>
+        <class>ma.emsi.ecole.entity.Note</class>
+        <class>ma.emsi.ecole.entity.Absence</class>
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
+
+        <properties>
+            <property name="jakarta.persistence.jdbc.driver" value="org.h2.Driver"/>
+            <!-- Base jetable en mémoire : DB_CLOSE_DELAY=-1 la garde vivante tant que la JVM tourne -->
+            <property name="jakarta.persistence.jdbc.url" value="jdbc:h2:mem:ecole_test;DB_CLOSE_DELAY=-1"/>
+            <property name="jakarta.persistence.jdbc.user" value="sa"/>
+            <property name="jakarta.persistence.jdbc.password" value=""/>
+            <property name="hibernate.hbm2ddl.auto" value="create-drop"/>
+            <property name="hibernate.show_sql" value="false"/>
+        </properties>
+    </persistence-unit>
+</persistence>
