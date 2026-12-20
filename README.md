@@ -262,6 +262,10 @@ l'email (pas celui de l'IP : sinon un attaquant effacerait ses traces en se conn
 - **Pourquoi deux compteurs** : par email, contre l'attaque d'un compte depuis beaucoup d'IP ; par IP, contre le
   *password spraying* (un mot de passe courant essayé sur beaucoup de comptes). Le seuil par IP est plus élevé
   car plusieurs étudiants peuvent partager l'IP du réseau de l'école.
+- **Mémoire bornée** : sinon un attaquant pourrait épuiser la mémoire en essayant des millions d'emails ou
+  d'IP inventés (une entrée chacun). Les entrées de plus de 15 min sont supprimées (au plus tard une minute
+  après), la table est plafonnée à 10 000 entrées (les plus anciennes partent d'abord : un compte attaqué en ce
+  moment reste freiné) et l'email est tronqué à 254 caractères. Au pire, environ 6 Mo.
 - **Limites** : compteurs en mémoire (remis à zéro au redémarrage, non partagés entre plusieurs serveurs) ;
   derrière un proxy inverse, il faut configurer le serveur pour que `getRemoteAddr()` donne la vraie IP
   (Tomcat : `RemoteIpValve`) ; l'en-tête `X-Forwarded-For` n'est **jamais** lu directement car le client peut

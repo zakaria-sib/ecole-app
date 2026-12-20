@@ -12,6 +12,7 @@ import java.time.ZoneOffset;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LimiteurTentativesTest {
 
@@ -137,5 +138,52 @@ class LimiteurTentativesTest {
         horloge.avancer(LimiteurTentatives.OUBLI);
         limiteur.echec(ADMIN, IP_A);                                      // repart de 1
         assertEquals(0, limiteur.secondesAvantTentative(ADMIN, IP_A));
+    }
+
+    @Test
+    @DisplayName("Mémoire : les entrées de plus de 15 min sont supprimées (au plus tard 1 min après)")
+    void expiration() {
+        IntStream.range(0, 500).forEach(i -> limiteur.echec("faux" + i + "@x.ma", "10.1.0." + i));
+        assertEquals(1000, limiteur.taille());                            // 500 emails + 500 IP
+        horloge.avancer(LimiteurTentatives.OUBLI.plusMinutes(1));
+        limiteur.echec(ADMIN, IP_A);
+        assertEquals(2, limiteur.taille());                               // seules les 2 nouvelles restent
+    }
+
+    @Test
+    @DisplayName("Mémoire : plafond strict, même si toutes les entrées sont récentes (attaque distribuée)")
+    void plafond() {
+        LimiteurTentatives petit = new LimiteurTentatives(horloge, 100);
+        IntStream.range(0, 100_000).forEach(i -> {
+            petit.echec("aleatoire" + i + "@x.ma", "2001:db8::" + Integer.toHexString(i));
+            if (i % 1000 == 0) {
+                horloge.avancer(Duration.ofMillis(1));
+            }
+        });
+        assertEquals(100, petit.taille());
+    }
+
+    @Test
+    @DisplayName("Plafond : les plus anciennes partent d'abord, le compte attaqué reste freiné")
+    void plafond_garde_le_compte_attaque() {
+        LimiteurTentatives petit = new LimiteurTentatives(horloge, 100);
+        IntStream.range(0, 60).forEach(i -> petit.echec("ancien" + i + "@x.ma", "10.2.0." + i));   // 120 entrées
+        horloge.avancer(Duration.ofSeconds(10));
+        IntStream.range(0, 5).forEach(i -> petit.echec(ADMIN, IP_A));    // attaque en cours sur l'admin
+        horloge.avancer(Duration.ofSeconds(1));
+        IntStream.range(0, 30).forEach(i -> petit.echec("nouveau" + i + "@x.ma", "10.3.0." + i));
+        assertEquals(100, petit.taille());
+        assertTrue(petit.secondesAvantTentative(ADMIN, IP_B) > 0);       // toujours freiné
+    }
+
+    @Test
+    @DisplayName("Email géant : tronqué à 254 caractères (clé de taille bornée, même compteur)")
+    void emailGeant() {
+        String base = "a".repeat(254);
+        limiteur.echec(base + "x".repeat(100_000), IP_A);
+        limiteur.echec(base + "y".repeat(50_000), IP_B);
+        limiteur.echec(base, "10.0.0.3");
+        limiteur.echec(base + "z", "10.0.0.4");
+        assertEquals(1, limiteur.secondesAvantTentative(base, "10.0.0.5"));   // 4 échecs sur la même clé
     }
 }

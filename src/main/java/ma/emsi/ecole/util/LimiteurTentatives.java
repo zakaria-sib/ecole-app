@@ -3,6 +3,7 @@ package ma.emsi.ecole.util;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -19,6 +20,13 @@ import java.util.concurrent.ConcurrentHashMap;
  * Pourquoi pas un verrouillage du compte ? N'importe qui pourrait alors bloquer l'administrateur
  * en tapant 5 mauvais mots de passe avec son email (déni de service). Ici, au pire, il attend 30 s.
  *
+ * Mémoire bornée (sinon : déni de service par épuisement mémoire, une entrée par email ou IP inventé) :
+ *  - expiration : au plus une fois par minute, les entrées sans échec depuis 15 min sont supprimées ;
+ *  - plafond strict : au-delà de MAX_ENTREES, les entrées dont le dernier échec est le plus ANCIEN sont
+ *    supprimées. Un compte réellement attaqué échoue souvent, son compteur est donc parmi les plus récents
+ *    et le dernier à partir ;
+ *  - clés courtes : l'email est tronqué à 254 caractères (longueur maximale d'une adresse valide).
+ *
  * L'horloge est injectée (java.time.Clock) : les tests avancent le temps sans attendre réellement.
  * Compteurs en mémoire (perdus au redémarrage, non partagés entre plusieurs serveurs) : suffisant ici.
  */
@@ -30,18 +38,30 @@ public final class LimiteurTentatives {
     public static final Duration DELAI_MAX = Duration.ofSeconds(30);
     /** Un compteur sans nouvel échec depuis 15 min est oublié. */
     public static final Duration OUBLI = Duration.ofMinutes(15);
-    private static final int TAILLE_AVANT_PURGE = 10_000;
+    /** Nombre maximal d'entrées (email + IP) gardées en mémoire. */
+    public static final int MAX_ENTREES = 10_000;
+    private static final Duration INTERVALLE_PURGE = Duration.ofMinutes(1);
+    private static final int LONGUEUR_MAX_EMAIL = 254;
 
     /** Nombre d'échecs et date du dernier échec, pour une clé ("email:..." ou "ip:..."). Immuable. */
     private record Compteur(int echecs, Instant dernierEchec) {
     }
 
     private final Clock horloge;
+    private final int maxEntrees;
     // ConcurrentHashMap : plusieurs requêtes de connexion sont traitées en parallèle par le serveur
     private final Map<String, Compteur> compteurs = new ConcurrentHashMap<>();
+    private Instant dernierePurge;
 
     public LimiteurTentatives(Clock horloge) {
+        this(horloge, MAX_ENTREES);
+    }
+
+    /** Plafond réglable : utilisé par les tests. */
+    LimiteurTentatives(Clock horloge, int maxEntrees) {
         this.horloge = horloge;
+        this.maxEntrees = maxEntrees;
+        this.dernierePurge = horloge.instant();
     }
 
     /** 0 si la tentative est autorisée, sinon le nombre de secondes à attendre (le plus grand des deux). */
@@ -51,13 +71,41 @@ public final class LimiteurTentatives {
                 attente(cleIp(ip), ECHECS_GRATUITS_IP, maintenant));
     }
 
-    public void echec(String email, String ip) {
+    /**
+     * synchronized : l'ajout et le plafond forment une seule opération, la taille ne dépasse donc jamais
+     * maxEntrees même avec des requêtes simultanées. Peu coûteux : BCrypt est appelé en dehors, et
+     * secondesAvantTentative() reste sans verrou.
+     */
+    public synchronized void echec(String email, String ip) {
         Instant maintenant = horloge.instant();
-        if (compteurs.size() > TAILLE_AVANT_PURGE) {   // borne la mémoire (emails inventés en masse)
-            compteurs.values().removeIf(c -> oublie(c, maintenant));
+        if (!maintenant.isBefore(dernierePurge.plus(INTERVALLE_PURGE))) {
+            compteurs.values().removeIf(c -> oublie(c, maintenant));     // expiration
+            dernierePurge = maintenant;
         }
         incrementer(cleEmail(email), maintenant);
         incrementer(cleIp(ip), maintenant);
+        if (compteurs.size() > maxEntrees) {
+            appliquerPlafond(maintenant);
+        }
+    }
+
+    /** Taille actuelle (tests). */
+    int taille() {
+        return compteurs.size();
+    }
+
+    // D'abord les entrées expirées ; s'il en reste trop, les plus anciennes (dernier échec le plus lointain)
+    private void appliquerPlafond(Instant maintenant) {
+        compteurs.values().removeIf(c -> oublie(c, maintenant));
+        int enTrop = compteurs.size() - maxEntrees;
+        if (enTrop > 0) {
+            compteurs.entrySet().stream()
+                    .sorted(Map.Entry.comparingByValue(Comparator.comparing(Compteur::dernierEchec)))
+                    .limit(enTrop)
+                    .map(Map.Entry::getKey)
+                    .toList()                     // liste figée AVANT de modifier la map
+                    .forEach(compteurs::remove);
+        }
     }
 
     /**
@@ -99,7 +147,9 @@ public final class LimiteurTentatives {
     }
 
     private static String cleEmail(String email) {
-        return "email:" + (email == null ? "" : email.trim().toLowerCase(Locale.ROOT));
+        String normalise = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+        return "email:" + (normalise.length() > LONGUEUR_MAX_EMAIL
+                ? normalise.substring(0, LONGUEUR_MAX_EMAIL) : normalise);
     }
 
     private static String cleIp(String ip) {
