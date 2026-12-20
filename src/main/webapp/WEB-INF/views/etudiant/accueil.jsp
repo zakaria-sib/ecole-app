@@ -80,7 +80,7 @@
             <tbody>
             <c:forEach var="a" items="${bulletin.absences}">
                 <tr>
-                    <td class="text-nowrap">${a.date}</td>
+                    <td class="text-nowrap"><e:date valeur="${a.date}"/></td>
                     <td><c:out value="${a.matiere.code}"/></td>
                     <td><span class="badge ${a.justifiee ? 'text-bg-success' : 'text-bg-warning'}">${a.justifiee ? 'Justifiée' : 'Non justifiée'}</span></td>
                     <td><c:out value="${a.motif}"/></td>

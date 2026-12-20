@@ -53,7 +53,7 @@
             <tbody>
             <c:forEach var="a" items="${absences}">
                 <tr>
-                    <td class="text-nowrap">${a.date}</td>
+                    <td class="text-nowrap"><e:date valeur="${a.date}"/></td>
                     <td>
                         <c:out value="${a.etudiant.nom} ${a.etudiant.prenom}"/>
                         <c:if test="${not a.etudiant.actif}"><span class="badge text-bg-secondary">désactivé</span></c:if>
