@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import ma.emsi.ecole.exception.AccesRefuseException;
 import ma.emsi.ecole.exception.EcoleException;
 import ma.emsi.ecole.exception.EntiteIntrouvableException;
+import ma.emsi.ecole.service.UtilisateurConnecte;
 
 import java.io.IOException;
 
@@ -31,6 +32,16 @@ public abstract class BaseServlet extends HttpServlet {
             // c'est la requête qui est fautive -> 400, pas une erreur interne 500
             resp.sendError(HttpServletResponse.SC_BAD_REQUEST);
         }
+    }
+
+    /**
+     * Id de l'utilisateur connecté, lu dans la SESSION (posé au login, non modifiable par le navigateur).
+     * Les espaces enseignant et étudiant n'utilisent jamais un id d'utilisateur venant de l'URL (anti-IDOR).
+     */
+    protected static Long idConnecte(HttpServletRequest req) {
+        return Sessions.utilisateur(req)
+                .map(UtilisateurConnecte::getId)
+                .orElseThrow(() -> new AccesRefuseException("Non connecté."));   // AuthFilter l'a déjà exclu
     }
 
     /** Partie de l'URL après le mapping "/xxx/*" : "" pour la liste, "/nouveau", "/modifier"… */

@@ -5,13 +5,11 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import ma.emsi.ecole.entity.TypeNote;
-import ma.emsi.ecole.exception.AccesRefuseException;
 import ma.emsi.ecole.exception.DonneeInvalideException;
 import ma.emsi.ecole.service.AbsenceService;
 import ma.emsi.ecole.service.EspaceEnseignantService;
 import ma.emsi.ecole.service.FeuilleClasse;
 import ma.emsi.ecole.service.NoteService;
-import ma.emsi.ecole.service.UtilisateurConnecte;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -41,7 +39,7 @@ public class EnseignantServlet extends BaseServlet {
         switch (action(req)) {
             case "" -> rediriger(req, resp, "/enseignant/accueil");
             case "/accueil" -> {
-                req.setAttribute("affectations", espaceService.affectations(moi(req)));
+                req.setAttribute("affectations", espaceService.affectations(idConnecte(req)));
                 vue(req, resp, "enseignant/accueil");
             }
             case "/notes" -> pageNotes(req, resp, Parametres.typeNote(req, TypeNote.CONTROLE));
@@ -63,13 +61,13 @@ public class EnseignantServlet extends BaseServlet {
                 Long absenceId = Parametres.id(req);
                 boolean justifiee = "true".equals(req.getParameter("justifiee"));
                 executerPuisRediriger(req, resp,
-                        () -> absenceService.changerJustification(moi(req), absenceId, justifiee),
+                        () -> absenceService.changerJustification(idConnecte(req), absenceId, justifiee),
                         justifiee ? "Absence marquée justifiée." : "Absence marquée non justifiée.",
                         retourAbsences(req));
             }
             case "/absences/supprimer" -> {
                 Long absenceId = Parametres.id(req);
-                executerPuisRediriger(req, resp, () -> absenceService.supprimer(moi(req), absenceId),
+                executerPuisRediriger(req, resp, () -> absenceService.supprimer(idConnecte(req), absenceId),
                         "Absence supprimée.", retourAbsences(req));
             }
             default -> resp.sendError(HttpServletResponse.SC_NOT_FOUND);
@@ -97,7 +95,7 @@ public class EnseignantServlet extends BaseServlet {
             Map<Long, Double> notes = new HashMap<>();   // HashMap : accepte les valeurs null (cases vides)
             saisies.forEach((etudiantId, texte) -> notes.put(etudiantId, nombreOuNull(texte)));
 
-            int nb = noteService.saisirNotesClasse(moi(req), classeId, matiereId, type, notes);
+            int nb = noteService.saisirNotesClasse(idConnecte(req), classeId, matiereId, type, notes);
             Flash.succes(req, nb == 0 ? "Aucune note modifiée (toutes les cases étaient vides)."
                     : nb + " note(s) enregistrée(s).");
             rediriger(req, resp, "/enseignant/notes?classeId=" + classeId + "&matiereId=" + matiereId
@@ -125,8 +123,8 @@ public class EnseignantServlet extends BaseServlet {
     private void pageAbsences(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         Long classeId = Parametres.id(req, "classeId");
         Long matiereId = Parametres.id(req, "matiereId");
-        req.setAttribute("feuille", espaceService.feuille(moi(req), classeId, matiereId));
-        req.setAttribute("absences", absenceService.absencesClasseMatiere(moi(req), classeId, matiereId));
+        req.setAttribute("feuille", espaceService.feuille(idConnecte(req), classeId, matiereId));
+        req.setAttribute("absences", absenceService.absencesClasseMatiere(idConnecte(req), classeId, matiereId));
         req.setAttribute("aujourdhui", LocalDate.now().toString());
         vue(req, resp, "enseignant/absences");
     }
@@ -140,7 +138,7 @@ public class EnseignantServlet extends BaseServlet {
             if (etudiantId == null) {
                 throw new DonneeInvalideException("Choisissez un étudiant.");
             }
-            absenceService.enregistrer(moi(req), classeId, etudiantId, matiereId,
+            absenceService.enregistrer(idConnecte(req), classeId, etudiantId, matiereId,
                     Parametres.dateOuNull(req, "date"), req.getParameter("justifiee") != null,
                     req.getParameter("motif"));
             Flash.succes(req, "Absence enregistrée.");
@@ -160,13 +158,6 @@ public class EnseignantServlet extends BaseServlet {
     // ---------------------------------------------------------------- commun
 
     private FeuilleClasse feuille(HttpServletRequest req) {
-        return espaceService.feuille(moi(req), Parametres.id(req, "classeId"), Parametres.id(req, "matiereId"));
-    }
-
-    /** Id de l'enseignant connecté. AuthFilter garantit déjà la session et le rôle. */
-    private static Long moi(HttpServletRequest req) {
-        return Sessions.utilisateur(req)
-                .map(UtilisateurConnecte::getId)
-                .orElseThrow(() -> new AccesRefuseException("Non connecté."));
+        return espaceService.feuille(idConnecte(req), Parametres.id(req, "classeId"), Parametres.id(req, "matiereId"));
     }
 }
