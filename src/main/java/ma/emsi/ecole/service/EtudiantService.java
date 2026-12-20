@@ -108,6 +108,14 @@ public class EtudiantService {
         return TransactionUtil.executer(em -> new EtudiantDao(em).findAllAvecClasse());
     }
 
+    /** Liste filtrée par classe (null = toutes) ; classe chargée pour l'affichage. */
+    public List<Etudiant> lister(Long classeId) {
+        return lister().stream()
+                .filter(e -> classeId == null
+                        || (e.getClasse() != null && classeId.equals(e.getClasse().getId())))
+                .toList();
+    }
+
     public List<Etudiant> listerParClasse(Long classeId) {
         return TransactionUtil.executer(em -> {
             new ClasseDao(em).getById(classeId);

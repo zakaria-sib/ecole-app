@@ -9,9 +9,6 @@
             <c:if test="${not empty info}">
                 <div class="alert alert-info" role="status"><c:out value="${info}"/></div>
             </c:if>
-            <c:if test="${not empty erreur}">
-                <div class="alert alert-danger" role="alert"><c:out value="${erreur}"/></div>
-            </c:if>
 
             <form method="post" action="${ctx}/login" novalidate>
                 <e:csrf/>

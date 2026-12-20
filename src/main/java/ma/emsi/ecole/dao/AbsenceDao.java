@@ -24,6 +24,20 @@ public class AbsenceDao extends GenericDao<Absence, Long> {
                 .getSingleResult();
     }
 
+    public long countByMatiere(Long matiereId) {
+        return em.createQuery("SELECT COUNT(a) FROM Absence a WHERE a.matiere.id = :matiereId", Long.class)
+                .setParameter("matiereId", matiereId)
+                .getSingleResult();
+    }
+
+    public long countByClasseEtMatiere(Long classeId, Long matiereId) {
+        return em.createQuery("SELECT COUNT(a) FROM Absence a "
+                        + "WHERE a.etudiant.classe.id = :classeId AND a.matiere.id = :matiereId", Long.class)
+                .setParameter("classeId", classeId)
+                .setParameter("matiereId", matiereId)
+                .getSingleResult();
+    }
+
     public List<Absence> findByClasseEtMatiere(Long classeId, Long matiereId) {
         return em.createQuery("SELECT a FROM Absence a JOIN FETCH a.etudiant "
                         + "WHERE a.etudiant.classe.id = :classeId AND a.matiere.id = :matiereId "

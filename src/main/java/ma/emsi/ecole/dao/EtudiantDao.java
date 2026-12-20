@@ -38,6 +38,11 @@ public class EtudiantDao extends GenericDao<Etudiant, Long> {
                 .getResultList();
     }
 
+    public long countActifs() {
+        return em.createQuery("SELECT COUNT(e) FROM Etudiant e WHERE e.actif = true", Long.class)
+                .getSingleResult();
+    }
+
     public long countByClasse(Long classeId) {
         return em.createQuery("SELECT COUNT(e) FROM Etudiant e WHERE e.classe.id = :classeId", Long.class)
                 .setParameter("classeId", classeId)

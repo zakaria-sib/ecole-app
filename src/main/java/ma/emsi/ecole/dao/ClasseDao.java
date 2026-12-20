@@ -4,7 +4,9 @@ import jakarta.persistence.EntityManager;
 import ma.emsi.ecole.entity.Classe;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 public class ClasseDao extends GenericDao<Classe, Long> {
 
@@ -33,6 +35,17 @@ public class ClasseDao extends GenericDao<Classe, Long> {
     public List<Classe> findAllAvecMatieres() {
         return em.createQuery("SELECT c FROM Classe c LEFT JOIN FETCH c.matieres ORDER BY c.nom", Classe.class)
                 .getResultList();
+    }
+
+    /**
+     * Nombre d'étudiants de chaque classe en UNE requête (GROUP BY), au lieu d'une requête par classe.
+     * Résultat : Map<id classe, nombre> ; une classe vide n'y figure pas.
+     */
+    public Map<Long, Long> nombreEtudiantsParClasse() {
+        return em.createQuery("SELECT e.classe.id, COUNT(e) FROM Etudiant e "
+                        + "WHERE e.classe IS NOT NULL GROUP BY e.classe.id", Object[].class)
+                .getResultStream()
+                .collect(Collectors.toMap(ligne -> (Long) ligne[0], ligne -> (Long) ligne[1]));
     }
 
     /** Classes qui ont cette matière à leur programme. */

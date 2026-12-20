@@ -2,6 +2,8 @@
      La page appelante définit ${titre} avant l'inclusion. --%>
 <c:set var="ctx" value="${pageContext.request.contextPath}"/>
 <c:set var="moi" value="${sessionScope.utilisateurConnecte}"/>
+<%-- Nombres et dates au format français (12,50) --%>
+<fmt:setLocale value="fr_FR"/>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -28,6 +30,10 @@
                     <c:choose>
                         <c:when test="${moi.role eq 'ADMIN'}">
                             <li class="nav-item"><a class="nav-link" href="${ctx}/admin/tableau-de-bord">Tableau de bord</a></li>
+                            <li class="nav-item"><a class="nav-link" href="${ctx}/admin/etudiants">Étudiants</a></li>
+                            <li class="nav-item"><a class="nav-link" href="${ctx}/admin/enseignants">Enseignants</a></li>
+                            <li class="nav-item"><a class="nav-link" href="${ctx}/admin/classes">Classes</a></li>
+                            <li class="nav-item"><a class="nav-link" href="${ctx}/admin/matieres">Matières</a></li>
                         </c:when>
                         <c:when test="${moi.role eq 'ENSEIGNANT'}">
                             <li class="nav-item"><a class="nav-link" href="${ctx}/enseignant/accueil">Mes classes</a></li>
@@ -51,3 +57,15 @@
     </div>
 </nav>
 <main class="container flex-grow-1">
+<%-- Message flash (posé avant une redirection) : affiché une seule fois puis retiré de la session --%>
+<c:if test="${not empty sessionScope.flash}">
+    <div class="alert alert-${sessionScope.flash.type} alert-dismissible fade show" role="alert">
+        <c:out value="${sessionScope.flash.message}"/>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+    </div>
+    <c:remove var="flash" scope="session"/>
+</c:if>
+<%-- Erreur de validation d'un formulaire ré-affiché (attribut de requête posé par le contrôleur) --%>
+<c:if test="${not empty erreur}">
+    <div class="alert alert-danger" role="alert"><c:out value="${erreur}"/></div>
+</c:if>

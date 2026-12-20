@@ -4,6 +4,7 @@ import ma.emsi.ecole.dao.UtilisateurDao;
 import ma.emsi.ecole.entity.Admin;
 import ma.emsi.ecole.entity.Utilisateur;
 import ma.emsi.ecole.exception.AccesRefuseException;
+import ma.emsi.ecole.util.MotDePasseUtil;
 import ma.emsi.ecole.util.TransactionUtil;
 
 /**
@@ -26,5 +27,13 @@ public class UtilisateurService {
 
     public void reactiver(Long utilisateurId) {
         TransactionUtil.executerSansResultat(em -> new UtilisateurDao(em).getById(utilisateurId).setActif(true));
+    }
+
+    /** L'administrateur fixe un nouveau mot de passe (même politique qu'à la création), haché en BCrypt. */
+    public void reinitialiserMotDePasse(Long utilisateurId, String nouveauMotDePasse) {
+        Validation.motDePasse(nouveauMotDePasse);
+        String empreinte = MotDePasseUtil.hacher(nouveauMotDePasse);
+        TransactionUtil.executerSansResultat(em ->
+                new UtilisateurDao(em).getById(utilisateurId).setMotDePasseHash(empreinte));
     }
 }

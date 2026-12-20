@@ -19,6 +19,8 @@
         <postgresql.version>42.7.15</postgresql.version>
         <jetty.version>12.1.16</jetty.version>
         <junit.version>5.13.4</junit.version>
+        <!-- Port du serveur de dev, modifiable : .\mvnw.cmd jetty:run "-Djetty.port=8081" -->
+        <jetty.port>8080</jetty.port>
     </properties>
 
     <dependencies>
@@ -110,7 +112,7 @@
                 <version>${jetty.version}</version>
                 <configuration>
                     <httpConnector>
-                        <port>8080</port>
+                        <port>${jetty.port}</port>
                     </httpConnector>
                     <webApp>
                         <contextPath>/</contextPath>
