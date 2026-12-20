@@ -12,7 +12,8 @@ import java.io.IOException;
 
 /**
  * Classe mère abstraite des contrôleurs : code commun écrit une fois (héritage).
- *  - service() traduit les exceptions métier non traitées en codes HTTP (404, 403) ;
+ *  - service() traduit les exceptions métier non traitées en codes HTTP (404, 403, 400) ;
+ *    toute AUTRE exception remonte au conteneur -> page 500 générique (web.xml) ;
  *  - petites méthodes utilitaires : action demandée, vue, redirection, action POST + message flash.
  */
 public abstract class BaseServlet extends HttpServlet {
@@ -25,6 +26,10 @@ public abstract class BaseServlet extends HttpServlet {
             resp.sendError(HttpServletResponse.SC_NOT_FOUND);
         } catch (AccesRefuseException e) {
             resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+        } catch (EcoleException e) {
+            // Autre erreur métier non traitée par le contrôleur (ex. paramètre invalide dans une URL) :
+            // c'est la requête qui est fautive -> 400, pas une erreur interne 500
+            resp.sendError(HttpServletResponse.SC_BAD_REQUEST);
         }
     }
 
@@ -46,13 +51,19 @@ public abstract class BaseServlet extends HttpServlet {
 
     /**
      * Action POST simple (désactiver, supprimer…) suivie d'une redirection (Post-Redirect-Get).
-     * L'action est une lambda (Runnable) ; toute exception métier devient un message flash d'erreur.
+     * L'action est une lambda (Runnable) ; un refus MÉTIER (donnée invalide, suppression impossible)
+     * devient un message flash d'erreur.
+     * Un accès refusé ou une entité introuvable n'est PAS un refus métier : c'est une requête forgée
+     * (id deviné, champ caché modifié). Ces exceptions remontent à service() -> 403 / 404, sans
+     * expliquer à l'attaquant pourquoi c'est refusé.
      */
     protected void executerPuisRediriger(HttpServletRequest req, HttpServletResponse resp, Runnable action,
                                          String messageSucces, String retour) throws IOException {
         try {
             action.run();
             Flash.succes(req, messageSucces);
+        } catch (AccesRefuseException | EntiteIntrouvableException e) {
+            throw e;
         } catch (EcoleException e) {
             Flash.erreur(req, e.getMessage());
         }
