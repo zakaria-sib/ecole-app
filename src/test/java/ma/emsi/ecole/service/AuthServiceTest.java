@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -63,6 +64,15 @@ class AuthServiceTest extends JpaTestBase {
 
         new EtudiantService().reactiver(d.etudiantA);
         assertDoesNotThrow(() -> auth.authentifier("ali@test.ma", MDP_TEST));
+    }
+
+    @Test
+    @DisplayName("estToujoursActif : vrai, puis faux après désactivation, faux pour un id inexistant")
+    void estToujoursActif() {
+        assertTrue(auth.estToujoursActif(d.etudiantA));
+        new EtudiantService().desactiver(d.etudiantA);
+        assertFalse(auth.estToujoursActif(d.etudiantA));
+        assertFalse(auth.estToujoursActif(987654L));
     }
 
     @Test

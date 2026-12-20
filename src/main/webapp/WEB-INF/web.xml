@@ -6,10 +6,92 @@
 
     <display-name>Gestion d'Ecole</display-name>
 
-    <!-- Les servlets/filtres sont déclarés par annotations (@WebServlet, @WebFilter).
-         Ce fichier recevra les pages d'erreur et la config de session en phase 4. -->
+    <!-- Formulaires et pages en UTF-8 (accents dans les noms, motifs d'absence…) -->
+    <request-character-encoding>UTF-8</request-character-encoding>
+    <response-character-encoding>UTF-8</response-character-encoding>
 
+    <!-- ================= Filtres de sécurité =================
+         Déclarés ici et non par @WebFilter : seul web.xml garantit l'ORDRE d'exécution
+         (l'ordre des filter-mapping ci-dessous). -->
+    <filter>
+        <filter-name>EnTetesSecuriteFilter</filter-name>
+        <filter-class>ma.emsi.ecole.web.EnTetesSecuriteFilter</filter-class>
+    </filter>
+    <filter>
+        <filter-name>CsrfFilter</filter-name>
+        <filter-class>ma.emsi.ecole.web.CsrfFilter</filter-class>
+    </filter>
+    <filter>
+        <filter-name>AuthFilter</filter-name>
+        <filter-class>ma.emsi.ecole.web.AuthFilter</filter-class>
+    </filter>
+
+    <!-- 1. en-têtes  2. CSRF (avant Auth : le jeton est ainsi disponible même sur la page 403)  3. Auth -->
+    <filter-mapping>
+        <filter-name>EnTetesSecuriteFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>CsrfFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>AuthFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
+    <!-- ================= Session ================= -->
     <session-config>
         <session-timeout>30</session-timeout>
+        <cookie-config>
+            <!-- Cookie JSESSIONID illisible par JavaScript : une XSS ne peut pas voler la session -->
+            <http-only>true</http-only>
+            <!-- En production derrière HTTPS : passer à true (cookie jamais envoyé en clair) -->
+            <secure>false</secure>
+            <!-- Cookie non envoyé par les requêtes POST venant d'autres sites (défense CSRF supplémentaire) -->
+            <attribute>
+                <attribute-name>SameSite</attribute-name>
+                <attribute-value>Lax</attribute-value>
+            </attribute>
+        </cookie-config>
+        <!-- Jamais de ;jsessionid=... dans les URL (fuite via l'historique, les logs, le Referer) -->
+        <tracking-mode>COOKIE</tracking-mode>
     </session-config>
+
+    <!-- ================= Pages d'erreur génériques (aucune trace technique affichée) ================= -->
+    <error-page>
+        <error-code>403</error-code>
+        <location>/WEB-INF/views/erreur/403.jsp</location>
+    </error-page>
+    <error-page>
+        <error-code>404</error-code>
+        <location>/WEB-INF/views/erreur/404.jsp</location>
+    </error-page>
+    <error-page>
+        <error-code>500</error-code>
+        <location>/WEB-INF/views/erreur/500.jsp</location>
+    </error-page>
+    <error-page>
+        <exception-type>java.lang.Throwable</exception-type>
+        <location>/WEB-INF/views/erreur/500.jsp</location>
+    </error-page>
+    <!-- Toute autre erreur (400, 405…) -->
+    <error-page>
+        <location>/WEB-INF/views/erreur/erreur.jsp</location>
+    </error-page>
+
+    <!-- ================= JSP ================= -->
+    <jsp-config>
+        <jsp-property-group>
+            <url-pattern>*.jsp</url-pattern>
+            <page-encoding>UTF-8</page-encoding>
+            <!-- Déclarations des taglibs (c, fn, fmt, e) incluses automatiquement en tête de chaque JSP -->
+            <include-prelude>/WEB-INF/jspf/taglibs.jspf</include-prelude>
+            <trim-directive-whitespaces>true</trim-directive-whitespaces>
+        </jsp-property-group>
+        <jsp-property-group>
+            <url-pattern>*.jspf</url-pattern>
+            <page-encoding>UTF-8</page-encoding>
+        </jsp-property-group>
+    </jsp-config>
 </web-app>

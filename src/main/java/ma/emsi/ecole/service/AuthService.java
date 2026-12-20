@@ -46,4 +46,9 @@ public class AuthService {
         }
         return UtilisateurConnecte.depuis(utilisateur);
     }
+
+    /** Appelé par AuthFilter à chaque requête : faux si le compte a été désactivé ou supprimé. */
+    public boolean estToujoursActif(Long utilisateurId) {
+        return TransactionUtil.executer(em -> new UtilisateurDao(em).estActif(utilisateurId)).orElse(false);
+    }
 }

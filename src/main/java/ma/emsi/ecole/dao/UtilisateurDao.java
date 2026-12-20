@@ -23,6 +23,18 @@ public class UtilisateurDao extends GenericDao<Utilisateur, Long> {
                 .findFirst();
     }
 
+    /**
+     * Seulement la colonne actif (projection) : une requête sur la seule table utilisateur,
+     * sans les jointures vers admin/enseignant/etudiant qu'entraînerait le chargement de l'entité.
+     * Vide si l'utilisateur n'existe plus.
+     */
+    public Optional<Boolean> estActif(Long id) {
+        return em.createQuery("SELECT u.actif FROM Utilisateur u WHERE u.id = :id", Boolean.class)
+                .setParameter("id", id)
+                .getResultStream()
+                .findFirst();
+    }
+
     public long compterAdminsActifs() {
         return em.createQuery("SELECT COUNT(a) FROM Admin a WHERE a.actif = true", Long.class)
                 .getSingleResult();

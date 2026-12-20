@@ -1,0 +1,10 @@
+/* Styles propres à l'application (fichier externe : la CSP n'autorise pas les styles inline). */
+
+.carte-connexion {
+    max-width: 420px;
+}
+
+.code-erreur {
+    font-size: 4rem;
+    line-height: 1;
+}

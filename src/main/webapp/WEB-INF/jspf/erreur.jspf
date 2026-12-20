@@ -1,0 +1,9 @@
+<%-- Corps commun des pages d'erreur. La page appelante définit ${code}, ${titre} et ${explication}.
+     Volontairement générique : aucun message d'exception ni trace technique n'est affiché
+     (les détails sont dans le journal du serveur). --%>
+<div class="text-center py-5">
+    <div class="code-erreur fw-bold text-primary mb-3"><c:out value="${code}"/></div>
+    <h1 class="h4 mb-3"><c:out value="${titre}"/></h1>
+    <p class="text-muted mb-4"><c:out value="${explication}"/></p>
+    <a class="btn btn-primary" href="${ctx}/">Retour à l'accueil</a>
+</div>
