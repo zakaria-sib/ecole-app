@@ -21,6 +21,8 @@
         <junit.version>5.13.4</junit.version>
         <!-- Port du serveur de dev, modifiable : .\mvnw.cmd jetty:run "-Djetty.port=8081" -->
         <jetty.port>8080</jetty.port>
+        <!-- true : Jetty charge aussi target/test-classes (outils de test, ex. /dev/panne). Jamais dans le .war -->
+        <jetty.testScope>false</jetty.testScope>
     </properties>
 
     <dependencies>
@@ -119,6 +121,7 @@
                     </webApp>
                     <!-- 0 = pas de rechargement auto (économise le CPU) ; relancer jetty:run après modification Java -->
                     <scan>0</scan>
+                    <useTestScope>${jetty.testScope}</useTestScope>
                 </configuration>
             </plugin>
         </plugins>

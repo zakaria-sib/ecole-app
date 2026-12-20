@@ -1,6 +1,7 @@
 package ma.emsi.ecole.web;
 
 import jakarta.servlet.http.HttpServletRequest;
+import ma.emsi.ecole.entity.TypeNote;
 import ma.emsi.ecole.exception.DonneeInvalideException;
 import ma.emsi.ecole.exception.EntiteIntrouvableException;
 
@@ -10,6 +11,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
@@ -23,11 +25,51 @@ public final class Parametres {
 
     /** Identifiant d'URL : absent ou non numérique -> 404 (la ressource "n'existe pas"). */
     public static Long id(HttpServletRequest req) {
-        Long id = longOuNull(req, "id");
+        return id(req, "id");
+    }
+
+    /** Identifiant obligatoire de nom quelconque (classeId, matiereId…) : absent ou invalide -> 404. */
+    public static Long id(HttpServletRequest req, String nom) {
+        Long id = longOuNull(req, nom);
         if (id == null) {
             throw new EntiteIntrouvableException("Ressource", "identifiant absent");
         }
         return id;
+    }
+
+    /** Type de note (CONTROLE / EXAMEN) ; absent -> valeur par défaut, inconnu -> DonneeInvalideException. */
+    public static TypeNote typeNote(HttpServletRequest req, TypeNote parDefaut) {
+        String valeur = req.getParameter("type");
+        if (valeur == null || valeur.isBlank()) {
+            return parDefaut;
+        }
+        try {
+            return TypeNote.valueOf(valeur.trim());
+        } catch (IllegalArgumentException e) {
+            throw new DonneeInvalideException("Type de note inconnu.");
+        }
+    }
+
+    /**
+     * Champs nommés prefixe + id ("note_12", "note_15"…) -> Map<id, valeur saisie>, triée par id.
+     * Un suffixe non numérique (formulaire falsifié) -> 404, comme un id d'URL invalide.
+     */
+    public static Map<Long, String> valeursIndexees(HttpServletRequest req, String prefixe) {
+        return req.getParameterMap().entrySet().stream()
+                .filter(champ -> champ.getKey().startsWith(prefixe))
+                .collect(Collectors.toMap(
+                        champ -> identifiant(champ.getKey().substring(prefixe.length())),
+                        champ -> champ.getValue()[0].trim(),
+                        (premiere, doublon) -> premiere,
+                        TreeMap::new));
+    }
+
+    private static Long identifiant(String texte) {
+        try {
+            return Long.valueOf(texte);
+        } catch (NumberFormatException e) {
+            throw new EntiteIntrouvableException("Ressource", "identifiant invalide");
+        }
     }
 
     public static Long longOuNull(HttpServletRequest req, String nom) {

@@ -1,5 +1,6 @@
 package ma.emsi.ecole.service;
 
+import jakarta.persistence.EntityManager;
 import ma.emsi.ecole.dao.AbsenceDao;
 import ma.emsi.ecole.dao.EtudiantDao;
 import ma.emsi.ecole.dao.MatiereDao;
@@ -14,7 +15,11 @@ import java.util.List;
 
 public class AbsenceService {
 
-    public Absence enregistrer(Long enseignantId, Long etudiantId, Long matiereId,
+    /**
+     * Absence saisie par un enseignant depuis la page d'une (classe, matière).
+     * Vérifie les droits sur (classe, matière) PUIS que l'étudiant est un étudiant actif de CETTE classe.
+     */
+    public Absence enregistrer(Long enseignantId, Long classeId, Long etudiantId, Long matiereId,
                                LocalDate date, boolean justifiee, String motif) {
         if (date == null) {
             throw new DonneeInvalideException("La date de l'absence est obligatoire.");
@@ -28,15 +33,35 @@ public class AbsenceService {
         }
 
         return TransactionUtil.executer(em -> {
+            DroitsSaisie.verifier(em, enseignantId, classeId, matiereId);
             Etudiant etudiant = new EtudiantDao(em).getById(etudiantId);
-            if (etudiant.getClasse() == null) {
-                throw new AccesRefuseException("Cet étudiant n'est affecté à aucune classe.");
-            }
-            DroitsSaisie.verifier(em, enseignantId, etudiant.getClasse().getId(), matiereId);
+            DroitsSaisie.verifierEtudiant(etudiant, classeId);
 
             Absence absence = new Absence(date, justifiee, motifNettoye, new MatiereDao(em).getById(matiereId));
             etudiant.ajouterAbsence(absence);
             return new AbsenceDao(em).save(absence);
+        });
+    }
+
+    /** Un justificatif arrive après coup : l'enseignant de la matière change l'état de l'absence. */
+    public void changerJustification(Long enseignantId, Long absenceId, boolean justifiee) {
+        TransactionUtil.executerSansResultat(em ->
+                absenceModifiable(em, enseignantId, absenceId).setJustifiee(justifiee));   // dirty checking
+    }
+
+    /** Correction d'une saisie erronée. */
+    public void supprimer(Long enseignantId, Long absenceId) {
+        TransactionUtil.executerSansResultat(em -> {
+            Absence absence = absenceModifiable(em, enseignantId, absenceId);
+            absence.getEtudiant().getAbsences().remove(absence);   // orphanRemoval -> DELETE au commit
+        });
+    }
+
+    /** Absences d'une classe dans une matière (historique : comptes désactivés compris), droits vérifiés. */
+    public List<Absence> absencesClasseMatiere(Long enseignantId, Long classeId, Long matiereId) {
+        return TransactionUtil.executer(em -> {
+            DroitsSaisie.verifier(em, enseignantId, classeId, matiereId);
+            return new AbsenceDao(em).findByClasseEtMatiere(classeId, matiereId);
         });
     }
 
@@ -47,7 +72,14 @@ public class AbsenceService {
         });
     }
 
-    public List<Absence> absencesClasseMatiere(Long classeId, Long matiereId) {
-        return TransactionUtil.executer(em -> new AbsenceDao(em).findByClasseEtMatiere(classeId, matiereId));
+    // L'absence doit relever d'une (classe, matière) de l'enseignant ; un id d'absence deviné ne suffit pas
+    private Absence absenceModifiable(EntityManager em, Long enseignantId, Long absenceId) {
+        Absence absence = new AbsenceDao(em).getById(absenceId);
+        Etudiant etudiant = absence.getEtudiant();
+        if (etudiant.getClasse() == null) {
+            throw new AccesRefuseException("Cet étudiant n'est affecté à aucune classe.");
+        }
+        DroitsSaisie.verifier(em, enseignantId, etudiant.getClasse().getId(), absence.getMatiere().getId());
+        return absence;
     }
 }

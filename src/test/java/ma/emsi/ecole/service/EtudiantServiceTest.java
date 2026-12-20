@@ -99,7 +99,7 @@ class EtudiantServiceTest extends JpaTestBase {
     void supprimer_avecHistorique_refuse() {
         Donnees d = creerDonnees();
         new NoteService().saisirNote(d.profJava, d.etudiantA, d.java, TypeNote.EXAMEN, 14.0);
-        new AbsenceService().enregistrer(d.profJava, d.etudiantA, d.java, LocalDate.now(), false, null);
+        new AbsenceService().enregistrer(d.profJava, d.classeG1, d.etudiantA, d.java, LocalDate.now(), false, null);
 
         SuppressionImpossibleException ex = assertThrows(SuppressionImpossibleException.class,
                 () -> service.supprimer(d.etudiantA));

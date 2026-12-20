@@ -1,0 +1,12 @@
+<%-- En-tête commun des pages (classe, matière) de l'enseignant. La page définit ${onglet} avant l'inclusion. --%>
+<c:set var="cible" value="classeId=${feuille.classeId}&matiereId=${feuille.matiereId}"/>
+<nav aria-label="fil d'Ariane" class="mb-2"><a href="${ctx}/enseignant/accueil">← Mes classes</a></nav>
+<h1 class="h3 mb-3">
+    <c:out value="${feuille.classeNom}"/> · <c:out value="${feuille.matiereCode}"/>
+    <small class="text-muted fs-6"><c:out value="${feuille.matiereNom}"/></small>
+</h1>
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><a class="nav-link ${onglet eq 'notes' ? 'active' : ''}" href="${ctx}/enseignant/notes?${cible}">Notes</a></li>
+    <li class="nav-item"><a class="nav-link ${onglet eq 'absences' ? 'active' : ''}" href="${ctx}/enseignant/absences?${cible}">Absences</a></li>
+    <li class="nav-item"><a class="nav-link ${onglet eq 'moyennes' ? 'active' : ''}" href="${ctx}/enseignant/moyennes?${cible}">Moyennes</a></li>
+</ul>

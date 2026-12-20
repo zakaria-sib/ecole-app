@@ -35,7 +35,9 @@ public class NoteService {
             if (etudiant.getClasse() == null) {
                 throw new AccesRefuseException("Cet étudiant n'est affecté à aucune classe.");
             }
-            DroitsSaisie.verifier(em, enseignantId, etudiant.getClasse().getId(), matiereId);
+            Long classeId = etudiant.getClasse().getId();
+            DroitsSaisie.verifier(em, enseignantId, classeId, matiereId);
+            DroitsSaisie.verifierEtudiant(etudiant, classeId);      // refuse un compte désactivé
             return enregistrer(em, etudiant, matiereId, enseignantId, type, valeur);
         });
     }
@@ -57,12 +59,14 @@ public class NoteService {
         return TransactionUtil.executer(em -> {
             DroitsSaisie.verifier(em, enseignantId, classeId, matiereId);
 
-            // 2) Les ids reçus doivent tous appartenir à la classe (formulaire falsifié sinon)
-            Set<Long> idsDeLaClasse = new EtudiantDao(em).findByClasse(classeId).stream()
+            // 2) Les ids reçus doivent tous être des étudiants ACTIFS de la classe
+            //    (le formulaire n'en propose pas d'autres : sinon, il a été falsifié)
+            Set<Long> idsAutorises = new EtudiantDao(em).findByClasse(classeId).stream()
+                    .filter(Etudiant::isActif)
                     .map(Etudiant::getId)
                     .collect(Collectors.toSet());
-            if (!idsDeLaClasse.containsAll(notesParEtudiant.keySet())) {
-                throw new AccesRefuseException("Un des étudiants n'appartient pas à cette classe.");
+            if (!idsAutorises.containsAll(notesParEtudiant.keySet())) {
+                throw new AccesRefuseException("Un des étudiants n'est pas un étudiant actif de cette classe.");
             }
 
             // 3) Enregistrement (le cache de premier niveau évite de recharger les entités déjà lues)

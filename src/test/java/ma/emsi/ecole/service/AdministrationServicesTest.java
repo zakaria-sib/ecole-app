@@ -203,9 +203,9 @@ class AdministrationServicesTest extends JpaTestBase {
     @Test
     @DisplayName("Tableau de bord : compteurs, effectifs et moyennes par classe")
     void tableauDeBord() {
-        new EtudiantService().desactiver(d.etudiantB);
         notes.saisirNote(d.profJava, d.etudiantA, d.java, TypeNote.CONTROLE, 14.0);   // G1 : A = 14
-        notes.saisirNote(d.profJava, d.etudiantB, d.java, TypeNote.CONTROLE, 10.0);   // G1 : B = 10 (désactivé)
+        notes.saisirNote(d.profJava, d.etudiantB, d.java, TypeNote.CONTROLE, 10.0);   // G1 : B = 10
+        new EtudiantService().desactiver(d.etudiantB);                                 // ... puis désactivé
 
         TableauDeBord tb = new TableauDeBordService().calculer();
 

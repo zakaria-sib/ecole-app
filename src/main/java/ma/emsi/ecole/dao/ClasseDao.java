@@ -48,6 +48,14 @@ public class ClasseDao extends GenericDao<Classe, Long> {
                 .collect(Collectors.toMap(ligne -> (Long) ligne[0], ligne -> (Long) ligne[1]));
     }
 
+    /** Même chose en ne comptant que les comptes actifs (taille des formulaires de saisie). */
+    public Map<Long, Long> nombreEtudiantsActifsParClasse() {
+        return em.createQuery("SELECT e.classe.id, COUNT(e) FROM Etudiant e "
+                        + "WHERE e.classe IS NOT NULL AND e.actif = true GROUP BY e.classe.id", Object[].class)
+                .getResultStream()
+                .collect(Collectors.toMap(ligne -> (Long) ligne[0], ligne -> (Long) ligne[1]));
+    }
+
     /** Classes qui ont cette matière à leur programme. */
     public List<Classe> findByMatiere(Long matiereId) {
         return em.createQuery("SELECT c FROM Classe c JOIN c.matieres m WHERE m.id = :matiereId ORDER BY c.nom",
